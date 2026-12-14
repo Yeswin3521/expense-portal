@@ -1,28 +1,57 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>Expense & Cashflow Portal</title></head>
-<body style="background:#0b1120;color:#94a3b8;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-<div id="boot-msg">Loading Expense & Cashflow Portal...</div>
-<script>
-  const GIST_ID = "8828bcafc2d8e076918d7e62379c14ce";
-  let token = localStorage.getItem("expense_portal_gh_token") || "";
-  if (!token) {
-    token = prompt("First-time setup: Paste your GitHub Gist Token (stored locally in your browser):") || "";
-    if (token) {
-      localStorage.setItem("expense_portal_gh_token", token.trim());
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense & Cashflow Portal</title>
+</head>
+<body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;display:grid;place-items:center;height:100vh;margin:0;">
+  <div id="box" style="text-align:center;max-width:380px;padding:20px;width:90%;">
+    <div id="status">Loading latest Expense Portal...</div>
+  </div>
+  <script>
+    (async () => {
+      const GIST_ID = "8828bcafc2d8e076918d7e62379c14ce";
       localStorage.setItem("expense_portal_gh_gist_id", GIST_ID);
-    }
-  }
-  fetch("https://api.github.com/gists/" + GIST_ID, {
-    headers: { "Authorization": "Bearer " + token.trim(), "Accept": "application/vnd.github+json" }
-  })
-  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-  .then(g => {
-    const html = g.files && g.files["expense_portal.html"] && g.files["expense_portal.html"].content;
-    if (!html) throw new Error("Click Push App Code to Gist inside the portal first.");
-    document.open(); document.write(html); document.close();
-  })
-  .catch(err => {
-    document.getElementById("boot-msg").innerHTML = "Failed to load portal: " + err.message + "<br><button onclick=\"localStorage.removeItem('expense_portal_gh_token');location.reload()\">Re-enter Token</button>";
-  });
-</script></body></html>
+      let token = (localStorage.getItem("expense_portal_gh_token") || "").trim();
+
+      async function boot(tok) {
+        const res = await fetch("https://api.github.com/gists/" + GIST_ID, {
+          headers: tok ? { "Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json" } : {}
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const gist = await res.json();
+        const html = gist.files && gist.files["expense_portal.html"] ? gist.files["expense_portal.html"].content : null;
+        if (!html) throw new Error("Missing expense_portal.html in Gist");
+        localStorage.setItem("expense_portal_gh_token", tok);
+        localStorage.setItem("expense_portal_gh_gist_id", GIST_ID);
+        window.name = JSON.stringify({ ghToken: tok, ghGistId: GIST_ID });
+        document.open();
+        document.write(html);
+        document.close();
+      }
+
+      if (token) {
+        try { await boot(token); return; } catch (e) {}
+      }
+
+      document.getElementById("box").innerHTML = `
+        <h3 style="margin:0 0 8px;">Connect Private Gist</h3>
+        <p style="font-size:13px;color:#94a3b8;margin:0 0 12px;">Paste your GitHub Token (gist scope) once to remember it in this browser/app:</p>
+        <input id="tok-inp" type="text" autocomplete="off" placeholder="ghp_..." style="width:100%;padding:12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;margin-bottom:10px;box-sizing:border-box;font-size:14px;" />
+        <button id="tok-btn" style="width:100%;padding:12px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;font-size:14px;">Save & Open Portal</button>
+        <div id="err" style="color:#f87171;font-size:12px;margin-top:8px;"></div>
+      `;
+      document.getElementById("tok-btn").onclick = async () => {
+        const val = document.getElementById("tok-inp").value.trim();
+        if (!val) return;
+        document.getElementById("tok-btn").textContent = "Connecting...";
+        try { await boot(val); } catch (err) {
+          document.getElementById("tok-btn").textContent = "Save & Open Portal";
+          document.getElementById("err").textContent = "Failed: " + err.message + " (Check token)";
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
